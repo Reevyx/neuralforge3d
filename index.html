@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuralForge 3D</title>
+<meta name="description" content="Convierte una foto de un objeto en un modelo 3D con color, dentro de tu navegador. Gratis, sin registro y sin enviar la foto a nadie.">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="estilo.css">
+<script type="importmap">{"imports": {"three": "./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header>
+  <h1>NeuralForge 3D</h1>
+  <button type="button" id="language" class="link" lang="en">English</button>
+</header>
+<main>
+  <form id="panel" aria-labelledby="photo-title">
+    <section>
+      <h2 id="photo-title" data-t="photo"></h2>
+      <label id="drop" class="drop">
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/avif">
+        <span id="invite"><strong data-t="choose"></strong><span data-t="choose_hint"></span></span>
+        <img id="cutout" hidden>
+      </label>
+      <p id="busy" class="note" role="status" hidden></p>
+      <ul class="note tips"><li data-t="tip_one"></li><li data-t="tip_plain"></li><li data-t="tip_angle"></li></ul>
+    </section>
+    <fieldset class="quality">
+      <legend data-t="quality"></legend>
+      <label><input type="radio" name="quality" value="low"><span data-t="low"></span></label>
+      <label><input type="radio" name="quality" value="balanced" checked><span data-t="balanced"></span></label>
+      <label><input type="radio" name="quality" value="high"><span data-t="high"></span></label>
+    </fieldset>
+    <p class="note" data-t="privacy"></p>
+    <p id="first" class="note" data-t="first"></p>
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <button id="create" class="primary" disabled></button>
+  </form>
+  <section id="stage" aria-label="3D">
+    <div id="view">
+      <canvas id="canvas" tabindex="0"></canvas>
+      <div id="empty" class="centre"><p class="big" data-t="empty"></p><p data-t="empty_hint"></p></div>
+      <div id="working" class="centre" hidden>
+        <p class="big" id="stage-name" role="status"></p>
+        <progress id="bar" max="1" aria-labelledby="stage-name"></progress>
+        <p id="elapsed" class="numbers"></p>
+        <button type="button" id="cancel" data-t="cancel"></button>
+      </div>
+      <div id="tools" hidden>
+        <div role="group" class="segmented" id="looks" data-label="look">
+          <button type="button" data-look="colour" aria-pressed="true" data-t="colour"></button>
+          <button type="button" data-look="clay" aria-pressed="false" data-t="clay"></button>
+          <button type="button" data-look="wire" aria-pressed="false" data-t="wire"></button>
+        </div>
+        <button type="button" id="spin" aria-pressed="false" data-t="spin"></button>
+      </div>
+    </div>
+    <div id="result" hidden>
+      <div class="about"><p id="facts" class="numbers"></p><p class="note" data-t="caution"></p></div>
+      <div class="actions"><a id="download" class="primary" data-t="download"></a></div>
+    </div>
+  </section>
+</main>
+<footer class="note"><span data-t="credits"></span>
+  <a href="https://github.com/VAST-AI-Research/TripoSR" target="_blank" rel="noopener">TripoSR</a>,
+  <a href="https://github.com/xuebinqin/DIS" target="_blank" rel="noopener">ISNet</a>,
+  <a href="https://onnxruntime.ai" target="_blank" rel="noopener">ONNX Runtime</a>,
+  <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>.
+  <a href="https://github.com/Reevyx/neuralforge3d/blob/main/LICENCIAS.md" target="_blank" rel="noopener" data-t="licences"></a></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+{
+ "size": 343165952,
+ "pieces": [
+  {
+   "file": "triplane.data.00",
+   "size": 16777216,
+   "sha256": "69b82f2a886dce2464100169a314078e7b885bd36fb799bbb57ce2d852766bda"
+  },
+  {
+   "file": "triplane.data.01",
+   "size": 16777216,
+   "sha256": "0bc91da0d04c20a323cae5d30b4d9c12ab8dc34521a3be8967525ad67b84debb"
+  },
+  {
+   "file": "triplane.data.02",
+   "size": 16777216,
+   "sha256": "8d93e5a2c6eee29e89d6c3af9d9f44bb9cfa2e98780d3670c076fdf4027b2720"
+  },
+  {
+   "file": "triplane.data.03",
+   "size": 16777216,
+   "sha256": "e714405e5d7ccd715a6760286ffa919861920a2def8f07cfb299ae9d41ac27a5"
+  },
+  {
+   "file": "triplane.data.04",
+   "size": 16777216,
+   "sha256": "d788bac7c4a3902fde4534be7bb5405013c2c3490d040a0b1e7fd0eeafe9a426"
+  },
+  {
+   "file": "triplane.data.05",
+   "size": 16777216,
+   "sha256": "1a49447479da9c86cf5d59e27bf72315bbc75919e579024559a90e1f6e3b1012"
+  },
+  {
+   "file": "triplane.data.06",
+   "size": 16777216,
+   "sha256": "8ad82862a671d7cf16322246a0b4e30a2f2fb94f4519152dbfd5e684a2cd10c1"
+  },
+  {
+   "file": "triplane.data.07",
+   "size": 16777216,
+   "sha256": "cce8ec8077214e690d3ffacc1653fb5befb2be9a7c3ead59e8fb94dba2cbe7bf"
+  },
+  {
+   "file": "triplane.data.08",
+   "size": 16777216,
+   "sha256": "d401154b2b53cba6a27b9f26f257258b745aff196dd9219d98acb98fe3163496"
+  },
+  {
+   "file": "triplane.data.09",
+   "size": 16777216,
+   "sha256": "360c2631352243455b21082e4293270674e4f4e862c48d14ee7c589743abc122"
+  },
+  {
+   "file": "triplane.data.10",
+   "size": 16777216,
+   "sha256": "c8f8481864547c6e48c0a49f644b1107e1ad10ca6330dfb5dfa40f1c79450551"
+  },
+  {
+   "file": "triplane.data.11",
+   "size": 16777216,
+   "sha256": "1f51a7a37106f8bc61f567f8028d03f8a3ad75c45839aca21a8e26f0e3db9ad3"
+  },
+  {
+   "file": "triplane.data.12",
+   "size": 16777216,
+   "sha256": "cc516a9e9ba56b40493c42ab9890dc08673814fa6151ffe66e5af11cc76e7a03"
+  },
+  {
+   "file": "triplane.data.13",
+   "size": 16777216,
+   "sha256": "a124ad7f6f1f303691c8db47e7203f8fb038dc46680a1c9b5d572d95a6cdbba1"
+  },
+  {
+   "file": "triplane.data.14",
+   "size": 16777216,
+   "sha256": "fbd8512d4499c76bf3e74280da84b73addc582785c9a0c1637e360f73c8dc709"
+  },
+  {
+   "file": "triplane.data.15",
+   "size": 16777216,
+   "sha256": "49240a8752249fcf5c22c9387ca63b968385dc376507fd2bd14fdebe38c77107"
+  },
+  {
+   "file": "triplane.data.16",
+   "size": 16777216,
+   "sha256": "611c5c85ee8ea5e47216a3cf350036f6b9d3cb32ccbe675abbcb65bcf53ad816"
+  },
+  {
+   "file": "triplane.data.17",
+   "size": 16777216,
+   "sha256": "2ed1a6c22ee2a23089ab733bad19ef4c376c33250a426026d9b8d3027eb2a909"
+  },
+  {
+   "file": "triplane.data.18",
+   "size": 16777216,
+   "sha256": "b5b978047846b1797607b414875e56f178af7a289fc435e0c25fa55813cdde29"
+  },
+  {
+   "file": "triplane.data.19",
+   "size": 16777216,
+   "sha256": "983b04457048b1977a92340446c273e472f726a5e6de341fe7d5f7baf49db4ff"
+  },
+  {
+   "file": "triplane.data.20",
+   "size": 7621632,
+   "sha256": "b166dd5418cda314893c717b3a7424f9c819e57f4f2c4a7f58692f91511abf62"
+  }
+ ]
+}

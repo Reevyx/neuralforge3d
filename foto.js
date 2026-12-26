@@ -17,6 +17,7 @@ export async function open(file) {
   return pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height);
 }
 function toCanvas(image) {
+  if (!(image instanceof ImageData)) image = new ImageData(image.data, image.width, image.height);
   const [made, pen] = canvas(image.width, image.height);
   pen.putImageData(image, 0, 0);
   return made;
@@ -118,6 +119,42 @@ export function forModel(photo) {
   pen.drawImage(toCanvas(photo), (side - w) / 2, (side - h) / 2, w, h);
   const { data } = pen.getImageData(0, 0, side, side), out = new Float32Array(3 * side * side);
   for (let i = 0; i < side * side; i++) for (let c = 0; c < 3; c++) out[c * side * side + i] = data[i * 4 + c] / 255;
+  return out;
+}
+/** La foto sin bigotes ni hilos sueltos: la red los convierte en ramas. Null si no hay nada que quitar. */
+export function trim({ data, width, height }) {
+  const r = Math.max(2, Math.round(Math.max(width, height) * 0.012)), solid = new Uint8Array(width * height);
+  for (let i = 0; i < solid.length; i++) solid[i] = data[i * 4 + 3] >= 128 ? 1 : 0;
+  // Encoger y volver a crecer: lo más fino que 2r desaparece. Cada pasada recorre filas o columnas.
+  const pass = (source, reach, all) => [[1, width, height], [width, height, width]].reduce((from, [step, length, lines], turn) => {
+    const to = new Uint8Array(from.length);
+    for (let line = 0; line < lines; line++) {
+      const start = turn ? line : line * width;
+      let sum = 0;
+      for (let k = -reach; k < length; k++) {
+        if (k + reach < length) sum += from[start + (k + reach) * step];
+        if (k - reach - 1 >= 0) sum -= from[start + (k - reach - 1) * step];
+        if (k >= 0) to[start + k * step] = (all ? sum === 2 * reach + 1 : sum > 0) ? 1 : 0;
+      }
+    }
+    return to;
+  }, source);
+  const kept = pass(pass(solid, r, true), r + 1, false), out = new Uint8ClampedArray(data);
+  let before = 0, gone = 0;
+  for (let i = 0; i < solid.length; i++) { before += solid[i]; if (!kept[i]) { gone += solid[i]; out[i * 4 + 3] = 0; } }
+  // Si se va mucho, lo fino era el objeto: una bicicleta, una planta.
+  return gone < before * 0.002 || gone > before * 0.12 ? null : { data: out, width, height };
+}
+
+/** Sobre blanco y con un margen del 10 %, como se entrenó TripoSG. 1 x 3 x 224 x 224. */
+export function forShape(photo) {
+  const side = 256, cut = 16, out = new Float32Array(3 * 224 * 224), scale = side / (Math.max(photo.width, photo.height) * 1.2), [, pen] = canvas(side, side);
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, side, side);
+  const w = photo.width * scale, h = photo.height * scale;
+  pen.drawImage(toCanvas(photo), (side - w) / 2, (side - h) / 2, w, h);
+  const { data } = pen.getImageData(cut, cut, 224, 224);
+  for (let i = 0; i < 224 * 224; i++) for (let c = 0; c < 3; c++) out[c * 224 * 224 + i] = data[i * 4 + c] / 255;
   return out;
 }
 export async function encode(image, type = 'image/png', quality = 0.92) {

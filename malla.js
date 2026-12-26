@@ -2,7 +2,7 @@
 // Ejes del modelo: +X hacia la cámara, +Z arriba. Al exportar: +Y arriba y el frente en +Z.
 
 export const RADIUS = 0.87;
-const LEVEL = Math.log(25); // umbral de densidad, en logaritmo
+export const LEVEL = Math.log(25); // umbral de densidad, en logaritmo
 const CHANNELS = 40, PLANE = 64, FEATURES = 3 * CHANNELS;
 const BATCH = 32768;
 
@@ -43,12 +43,12 @@ export async function query(planes, points, decode, wanted, progress = () => {})
 const axis = (i, n) => (i / (n - 1) * 2 - 1) * RADIUS;
 
 /** Campo de lado (coarse - 1) * factor + 1: grueso en todo el cubo, fino solo cerca de la superficie. */
-export async function field(planes, decode, coarse, factor, progress = () => {}) {
+export async function field(evaluate, coarse, factor, progress = () => {}, close = (low, high) => high > LEVEL - 2.5 && low < LEVEL) {
   const points = new Float32Array(coarse ** 3 * 3);
   for (let i = 0, p = 0; i < coarse; i++) for (let j = 0; j < coarse; j++) for (let k = 0; k < coarse; k++) {
     points[p++] = axis(i, coarse); points[p++] = axis(j, coarse); points[p++] = axis(k, coarse);
   }
-  const rough = await query(planes, points, decode, 'density', (f) => progress(f * 0.4));
+  const rough = await evaluate(points, (f) => progress(f * 0.4));
   const n = (coarse - 1) * factor + 1, cells = coarse - 1;
   const near = new Uint8Array(cells ** 3), cell = (i, j, k) => (i * cells + j) * cells + k;
   for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) for (let k = 0; k < cells; k++) {
@@ -59,7 +59,7 @@ export async function field(planes, decode, coarse, factor, progress = () => {})
       if (v > high) high = v;
     }
     // Además de los cruces, lo que casi llega al umbral: así no se pierden piezas finas.
-    if (high > LEVEL - 2.5 && low < LEVEL) near[cell(i, j, k)] = 1;
+    if (close(low, high)) near[cell(i, j, k)] = 1;
   }
   const values = new Float32Array(n ** 3), wanted = [];
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) {
@@ -73,13 +73,13 @@ export async function field(planes, decode, coarse, factor, progress = () => {})
           for (let z = k % factor === 0 && c ? 1 : 0; z >= 0 && !use; z--) use = near[cell(a - x, b - y, c - z)];
     }
     if (use) wanted.push(at);
-    else values[at] = rough[(a * coarse + b) * coarse + c] > LEVEL ? LEVEL + 1 : LEVEL - 1;
+    else { const v = rough[(a * coarse + b) * coarse + c]; values[at] = v > LEVEL ? Math.max(LEVEL + 1, v) : Math.min(LEVEL - 1, v); }
   }
   const fine = new Float32Array(wanted.length * 3);
   wanted.forEach((at, i) => {
     fine[i * 3] = axis(at / (n * n) | 0, n); fine[i * 3 + 1] = axis((at / n | 0) % n, n); fine[i * 3 + 2] = axis(at % n, n);
   });
-  const exact = await query(planes, fine, decode, 'density', (f) => progress(0.4 + f * 0.6));
+  const exact = await evaluate(fine, (f) => progress(0.4 + f * 0.6));
   wanted.forEach((at, i) => { values[at] = exact[i]; });
   return { values, size: n };
 }
@@ -172,17 +172,21 @@ export function normals({ positions, quads }) {
 }
 
 // --- La foto sobre la malla
-const DISTANCE = 1.9, FOCAL = 1 / Math.tan(20 * Math.PI / 180); // cámara de TripoSR: 40 grados
-const project = (x, y, z) => [y * FOCAL / (DISTANCE - x), -z * FOCAL / (DISTANCE - x)];
+const DISTANCE = 1.9; // cámara de TripoSR
+export const FRONT = { distance: DISTANCE, matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
+const camera = ({ distance, matrix: m }, zoom = 1) => (x, y, z) => {
+  const near = m[0] * x + m[1] * y + m[2] * z, scale = zoom / (distance - near);
+  return [(m[3] * x + m[4] * y + m[5] * z) * scale, -(m[6] * x + m[7] * y + m[8] * z) * scale, near];
+};
 
 /** Profundidad vista desde la cámara de la foto, para no pintar lo que queda tapado. */
-function depthMap({ positions, quads }, size) {
+export function depthMap({ positions, quads }, size, project) {
   const depth = new Float32Array(size * size).fill(-Infinity);
   const flat = new Float32Array(positions.length);
   let box = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < positions.length; i += 3) {
-    const [u, v] = project(positions[i], positions[i + 1], positions[i + 2]);
-    flat[i] = (u + 1) * size / 2; flat[i + 1] = (v + 1) * size / 2; flat[i + 2] = positions[i];
+    const [u, v, near] = project(positions[i], positions[i + 1], positions[i + 2]);
+    flat[i] = (u + 1) * size / 2; flat[i + 1] = (v + 1) * size / 2; flat[i + 2] = near;
     box = [Math.min(box[0], u), Math.min(box[1], v), Math.max(box[2], u), Math.max(box[3], v)];
   }
   for (let q = 0; q < quads.length; q += 4) for (const [i, j, k] of [[0, 1, 2], [0, 2, 3]]) {
@@ -203,8 +207,12 @@ function depthMap({ positions, quads }, size) {
 }
 
 /** Prepara la proyección de la foto. `photo`: { data RGBA, width, height } recortada al objeto. */
-export function projector(mesh, photo) {
-  const map = depthMap(mesh, 640), [left, top, right, bottom] = map.box;
+export function projector(mesh, photo, view = FRONT) {
+  const free = camera(view);
+  let reach = 0;
+  for (let i = 0; i < mesh.positions.length; i += 3) { const [u, v] = free(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]); reach = Math.max(reach, Math.abs(u), Math.abs(v)); }
+  const project = camera(view, 0.98 / reach), m = view.matrix, eye = [0, 1, 2].map((d) => m[d] * view.distance);
+  const map = depthMap(mesh, 640, project), [left, top, right, bottom] = map.box;
   // La cámara real no se conoce: se ajusta el contorno de la malla al del objeto en la foto.
   const toPhoto = (u, v) => [(u - left) / (right - left) * photo.width, (v - top) / (bottom - top) * photo.height];
   const alphaAt = (x, y) => (x < 0 || y < 0 || x >= photo.width || y >= photo.height ? 0 : photo.data[((y | 0) * photo.width + (x | 0)) * 4 + 3]);
@@ -217,14 +225,15 @@ export function projector(mesh, photo) {
   }
   const inset = Math.max(2, Math.max(photo.width, photo.height) * 0.012);
   return {
-    match: both / Math.max(either, 1),
+    map, match: both / Math.max(either, 1),
     /** Peso (0 a 1) de la foto en ese punto; el color queda en `out`. */
-    sample(x, y, z, facing, out) {
+    sample(x, y, z, nx, ny, nz, out) {
+      const ex = eye[0] - x, ey = eye[1] - y, ez = eye[2] - z, facing = (nx * ex + ny * ey + nz * ez) / Math.hypot(ex, ey, ez);
       if (facing < 0.25) return 0;
-      const [u, v] = project(x, y, z), column = (u + 1) * map.size / 2 | 0, row = (v + 1) * map.size / 2 | 0;
+      const [u, v, near] = project(x, y, z), column = (u + 1) * map.size / 2 | 0, row = (v + 1) * map.size / 2 | 0;
       if (column < 0 || row < 0 || column >= map.size || row >= map.size) return 0;
       // Tapado. De canto, un píxel abarca mucha profundidad: con margen fijo salen rayas.
-      if (map.depth[row * map.size + column] - x > 0.015 + 0.012 / facing) return 0;
+      if (map.depth[row * map.size + column] - near > 0.015 + 0.012 / facing) return 0;
       const [px, py] = toPhoto(u, v);
       // Lejos del borde del recorte, donde se cuela el color del fondo.
       for (const [dx, dy] of [[inset, 0], [-inset, 0], [0, inset], [0, -inset]]) if (alphaAt(px + dx, py + dy) < 200) return 0;
@@ -241,7 +250,7 @@ export function projector(mesh, photo) {
 }
 
 /** Orientación media de la zona: con la exacta, el peso de la foto oscila y deja rayas. */
-function soften({ quads }, normal, rounds) {
+export function soften({ quads }, normal, rounds) {
   let from = normal;
   for (let round = 0; round < rounds; round++) {
     const to = new Float32Array(from.length);
@@ -262,12 +271,12 @@ function soften({ quads }, normal, rounds) {
  * Un azulejo de textura por cuadrilátero: no hay costuras que calcular ni se deforma nada.
  * Cada uno repite su borde en un píxel de margen: sin él, el visor mezcla azulejos sin relación y salen motas.
  */
-export function paint(mesh, normal, colours, photo, limit = 4096) {
+export function paint(mesh, normal, colours, seen, limit = 4096) {
   const { positions, quads } = mesh, count = quads.length / 4;
   let tile = 8;
   while (tile > 4 && Math.ceil(Math.sqrt(count)) * tile > limit) tile--;
   const across = Math.ceil(Math.sqrt(count)), size = across * tile, pixels = new Uint8ClampedArray(size * size * 4).fill(255);
-  const uv = new Float32Array(quads.length * 2), seen = photo ? projector(mesh, photo) : null, out = [0, 0, 0];
+  const uv = new Float32Array(quads.length * 2), out = [0, 0, 0];
   const useful = seen && seen.match > 0.7, broad = useful ? soften(mesh, normal, 6) : normal;
   const mix = (source, q, s, t, d) => (source[quads[q] * 3 + d] * (1 - s) + source[quads[q + 1] * 3 + d] * s) * (1 - t)
     + (source[quads[q + 3] * 3 + d] * (1 - s) + source[quads[q + 2] * 3 + d] * s) * t;
@@ -281,9 +290,8 @@ export function paint(mesh, normal, colours, photo, limit = 4096) {
       const s = inside(x), t = inside(y), at = ((top + y) * size + left + x) * 4;
       let weight = 0;
       if (useful) {
-        const p = [0, 1, 2].map((d) => mix(positions, q, s, t, d)), eye = [DISTANCE - p[0], -p[1], -p[2]];
-        const facing = [0, 1, 2].reduce((total, d) => total + mix(broad, q, s, t, d) * eye[d], 0) / Math.hypot(...eye);
-        weight = seen.sample(...p, facing, out);
+        weight = seen.sample(mix(positions, q, s, t, 0), mix(positions, q, s, t, 1), mix(positions, q, s, t, 2),
+          mix(broad, q, s, t, 0), mix(broad, q, s, t, 1), mix(broad, q, s, t, 2), out, seen.reflected?.[i]);
       }
       for (let d = 0; d < 3; d++) pixels[at + d] = weight * out[d] + (1 - weight) * 255 * mix(colours, q, s, t, d);
     }

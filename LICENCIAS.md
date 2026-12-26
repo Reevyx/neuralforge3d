@@ -5,6 +5,8 @@ Lo que usa esta página y no es suyo. Ningún archivo se carga de otro sitio: to
 | Qué | Para qué | Licencia | Cambios |
 |---|---|---|---|
 | [TripoSR](https://github.com/VAST-AI-Research/TripoSR), de Tripo AI y Stability AI | Imagina la forma y el color | MIT | Convertido a ONNX, comprimido y partido en trozos |
+| [TripoSG](https://github.com/VAST-AI-Research/TripoSG), de VAST AI Research y Tripo AI | Imagina la forma en los detalles Equilibrado y Alto | MIT | Convertido a ONNX desde [cgb/triposg-onnx-webgpu](https://huggingface.co/cgb/triposg-onnx-webgpu), comprimido a 4 y 8 bits y partido en trozos |
+| [DINOv2 ViT-L/14](https://github.com/facebookresearch/dinov2), de Meta | Parte de TripoSG que lee la foto | Apache 2.0 | Comprimido a 8 bits |
 | [DINO ViT-B/16](https://github.com/facebookresearch/dino), de Meta | Parte de TripoSR que lee la foto | Apache 2.0 | Incluido en el archivo anterior |
 | [ISNet (DIS)](https://github.com/xuebinqin/DIS), de Xuebin Qin y otros | Quita el fondo | Apache 2.0 | Comprimido a 8 bits y partido en trozos |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime), de Microsoft | Ejecuta las redes en el navegador | MIT | Ninguno |
@@ -17,6 +19,8 @@ El texto de Apache 2.0 está en `vendor/apache-LICENSE`.
 ## MIT
 
 TripoSR: Copyright (c) 2024 Tripo AI & Stability AI
+
+TripoSG: Copyright (c) 2025 VAST-AI-Research and contributors
 
 ONNX Runtime: Copyright (c) Microsoft Corporation
 

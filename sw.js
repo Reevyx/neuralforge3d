@@ -7,7 +7,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   event.respondWith((async () => {
-    const model = url.pathname.includes('/modelos/'); // esos los guarda trabajo.js
+    const model = /\/(modelos|neuralforge3d-forma)\//.test(url.pathname); // esos los guarda trabajo.js
     let answer;
     try {
       answer = await fetch(request);

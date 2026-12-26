@@ -10,6 +10,7 @@ Lo que usa esta página y no es suyo. Ningún archivo se carga de otro sitio: to
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime), de Microsoft | Ejecuta las redes en el navegador | MIT | Ninguno |
 | [three.js](https://github.com/mrdoob/three.js) | Muestra el modelo | MIT, en `vendor/three-LICENSE` | Rutas de importación |
 | [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) | Tipografía | SIL OFL 1.1, en `vendor/bricolage-LICENSE` | Ninguno |
+| [Fotos de ejemplo de TripoSR](https://github.com/VAST-AI-Research/TripoSR/tree/main/examples) | Los modelos de la portada, creados con esta página | MIT | Reducidas |
 
 El texto de Apache 2.0 está en `vendor/apache-LICENSE`.
 

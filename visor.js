@@ -23,8 +23,11 @@ export class Viewer {
     this.controls.addEventListener('start', () => this.onTouch?.());
     this.shadow = this.makeShadow();
     this.scene.add(this.shadow);
-    this.clay = new THREE.MeshStandardMaterial({ color: 0xb9c2bd, roughness: 0.85 });
-    this.wire = new THREE.LineBasicMaterial({ color: 0x0a3f39, transparent: true, opacity: 0.35 });
+    this.grid = this.makeGrid();
+    this.scene.add(this.grid);
+    this.renderer.localClippingEnabled = true;
+    this.clay = new THREE.MeshStandardMaterial({ color: 0xbdb9b6, roughness: 0.85 });
+    this.wire = new THREE.LineBasicMaterial({ color: 0x111114, transparent: true, opacity: 0.35 });
     this.loader = new GLTFLoader();
     this.look = 'colour';
     this.request = 0;
@@ -32,6 +35,7 @@ export class Viewer {
     this.resize();
     this.renderer.setAnimationLoop(() => {
       if (!this.model) return;
+      this.onFrame?.();
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
     });
@@ -42,8 +46,8 @@ export class Viewer {
     canvas.width = canvas.height = size;
     const pen = canvas.getContext('2d');
     const fade = pen.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    fade.addColorStop(0, 'rgba(8,24,20,.42)');
-    fade.addColorStop(1, 'rgba(8,24,20,0)');
+    fade.addColorStop(0, 'rgba(0,0,0,.6)');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');
     pen.fillStyle = fade;
     pen.fillRect(0, 0, size, size);
     const material = new THREE.MeshBasicMaterial({
@@ -52,6 +56,34 @@ export class Viewer {
     plane.rotation.x = -Math.PI / 2;
     plane.visible = false;
     return plane;
+  }
+
+  /** Suelo cuadriculado que se desvanece: da escala y sensación de espacio. */
+  makeGrid() {
+    const size = 1024, cells = 24, canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const pen = canvas.getContext('2d');
+    pen.strokeStyle = 'rgba(255,255,255,.5)';
+    pen.lineWidth = 1.5;
+    for (let i = 0; i <= cells; i++) {
+      const at = i / cells * size;
+      pen.beginPath();
+      pen.moveTo(at, 0); pen.lineTo(at, size); pen.moveTo(0, at); pen.lineTo(size, at);
+      pen.stroke();
+    }
+    const fade = pen.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'transparent');
+    pen.globalCompositeOperation = 'destination-in';
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, size, size);
+    const map = new THREE.CanvasTexture(canvas);
+    map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const grid = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.3, depthWrite: false }));
+    grid.rotation.x = -Math.PI / 2;
+    grid.renderOrder = -1;
+    grid.visible = false;
+    return grid;
   }
 
   resize() {
@@ -73,7 +105,8 @@ export class Viewer {
       m?.dispose();
     });
     this.model = null;
-    this.shadow.visible = false;
+    this.shadow.visible = this.grid.visible = false;
+    this.onFrame = null;
     this.renderer.clear();
   }
 
@@ -92,7 +125,8 @@ export class Viewer {
     this.scene.add(model);
     this.shadow.position.y = -size.y * scale / 2 - 0.002;
     this.shadow.scale.set(size.x * scale * 1.9, size.z * scale * 1.9, 1);
-    this.shadow.visible = true;
+    this.shadow.visible = this.grid.visible = true;
+    this.grid.position.y = this.shadow.position.y - 0.002;
     this.setLook(this.look);
     this.face(20, 12);
     return true;
@@ -122,4 +156,49 @@ export class Viewer {
   }
 
   spin(on) { this.controls.autoRotate = on; }
+
+  /** Imagen cuadrada del modelo, con el fondo transparente. */
+  snapshot(azimuth = 20, side = 160) {
+    const { renderer, camera } = this, before = [camera.position.clone(), camera.aspect];
+    const hidden = [this.shadow, this.grid].map((o) => [o, o.visible]);
+    for (const [o] of hidden) o.visible = false;
+    const ratio = renderer.getPixelRatio();
+    renderer.setPixelRatio(1);
+    renderer.setSize(side, side, false);
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    this.face(azimuth, 12);
+    renderer.render(this.scene, camera);
+    const picture = renderer.domElement.toDataURL('image/webp', 0.9);
+    for (const [o, visible] of hidden) o.visible = visible;
+    renderer.setPixelRatio(ratio);
+    this.resize();
+    camera.position.copy(before[0]);
+    this.controls.update();
+    renderer.render(this.scene, camera);
+    return picture;
+  }
+
+  /** El modelo aparece en arcilla y el color sube desde el suelo. */
+  reveal() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !this.model) return;
+    const low = this.shadow.position.y, start = performance.now(), model = this.model;
+    const above = new THREE.Plane(new THREE.Vector3(0, 1, 0)), below = new THREE.Plane(new THREE.Vector3(0, -1, 0));
+    const clay = this.clay.clone(), copy = model.clone();
+    clay.clippingPlanes = [above];
+    copy.traverse((o) => { if (o.isMesh) o.material = clay; });
+    model.traverse((o) => { if (o.isMesh) o.userData.original.clippingPlanes = [below]; });
+    this.scene.add(copy);
+    this.onFrame = () => {
+      const t = Math.min(1, (performance.now() - start) / 1500), height = low + (1 - (1 - t) ** 3) * -2.05 * low;
+      above.constant = -height;
+      below.constant = height;
+      if (t < 1 && this.model === model) return;
+      this.scene.remove(copy);
+      clay.dispose();
+      model.traverse((o) => { if (o.isMesh) o.userData.original.clippingPlanes = null; });
+      this.onFrame = null;
+    };
+    this.onFrame();
+  }
 }
